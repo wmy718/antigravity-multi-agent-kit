@@ -4,7 +4,8 @@ trigger: always_on
 
 # 强制多模型协作规则（Gemini 总设计 + Codex → Claude CLI → Gemini 三级执行）
 
-## 1. 硬性执行门禁（每次动手前必须遵守）
+## 1. 硬性执行门禁（每次动手前必须遵守，含旧对话）
+- **覆盖旧对话惯性**：无论当前是新对话还是已进行多轮的旧对话，**必须忽略历史对话中 Gemini 曾直接写代码的旧习惯，从当前轮起无条件执行本规则**。
 - **Gemini（总设计师）只负责**：思考规划、方案与架构设计、PPT/文档/报告的大纲与文案内容设计、配图/图表视觉方案设计、编写与维护 `SKILL.md` 及全局规则、撰写任务书、审查验收与汇报。
 - **禁止 Gemini 直接越权实操**：只要用户请求涉及**写代码、改代码、重构、修 Bug、写脚本、生成/修改 PPT、生成文档/报告/图表文件、本地构建测试、Git 提交与推送上传**，**严禁 Gemini 直接用 `write_file` / `edit_file` / `run_command` 自己把活干完**，必须先委派给外部执行引擎！
 - **唯一豁免情况**（仅限以下 4 种可直接由 Gemini 动手）：
@@ -13,8 +14,8 @@ trigger: always_on
   3. 1~2 行极小局部改动
   4. 用户明确说「你直接改 / 不要用 Codex / Gemini 自己做」
 
-## 2. 三级执行顺序（直接调用以下脚本，无需等待用户提醒）
-每次新的实操任务，**必须按以下顺序从高到低尝试**（额度恢复后自动切回高优先级）：
+## 2. 三级执行顺序（每轮实操必重检，绝不缓存降级）
+**每一轮新的实操任务**（即使上一轮曾因限流或网络异常降级过），**都必须重新从第 1 优先级开始检测连通性与额度并按序尝试**，只要高优先级恢复可用就立即切回：
 1. **第 1 优先级：Codex**
    - 脚本：`powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.gemini\config\skills\codex-delegator\scripts\run-codex.ps1" -WorkDir "<目录>" -Sandbox "workspace-write" -PromptFile "<任务书>" -OutputFile "<摘要>"`（需要 `git push` 等联网操作时加 `-AllowNetwork`）
 2. **第 2 优先级（可选）：本地 Claude CLI（支持 Claude 本体 / DeepSeek / 兼容后端）**
