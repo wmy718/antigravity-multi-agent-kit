@@ -1,0 +1,17 @@
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.log
+*.tmp
+*.bak
+*.swp
+*~
+node_modules/
+.cache/
+coverage/
+__pycache__/
+*.pyc
+.env
+.env.*
+*.pem
+*.key
