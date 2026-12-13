@@ -26,7 +26,7 @@ description: Orchestrate multi-model execution where Gemini acts as the design/t
 每次有新的落地执行任务时，**必须从第 1 优先级开始尝试**（从而在额度恢复时自动切回高优先级引擎）：
 
 1. **第 1 优先级：Codex**（`scripts/run-codex.ps1` → 本机 `codex.exe exec`）
-2. **第 2 优先级：DeepSeek**（`scripts/run-deepseek.ps1` → 本机 `claude -p`，已配置 DeepSeek API）
+2. **第 2 优先级（可选）：本地 Claude CLI**（`scripts/run-claude-cli.ps1` → 本机 `claude -p`，**通用支持 Claude 官方本体、DeepSeek API 或其他 Anthropic 兼容后端**；若本机未安装返回退出码 `127`，则自动静默跳过进入第 3 优先级）
 3. **第 3 优先级（兜底）：Gemini**（当前 Antigravity 主控直接动手执行）
 
 状态记录文件位于 `%LOCALAPPDATA%\AntigravityExecutor\last-engine.txt`（脚本每次执行时会打印 `PREV_ENGINE=codex|deepseek|gemini|none`；当降级到 Gemini 接管时，由 Gemini 更新该文件为 `gemini`）。
@@ -61,14 +61,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.gemini\co
 ```
 - 只读分析使用 `-Sandbox "read-only"`；返工续跑使用 `-Mode "resume"`；执行 `git push`、上传发布等需要联网的实操任务时，传入 `-AllowNetwork` 开关（仅在工作区沙箱内开启网络访问，不关闭沙箱；若遇沙箱网络/SSH 限制或额度耗尽，按三级链路切换至 DeepSeek 执行）。
 
-### 调用 DeepSeek / Claude CLI（第 2 优先级）
+### 调用本地 Claude CLI（第 2 优先级，通用支持 Claude 本体 / DeepSeek / 其他后端）
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.gemini\config\skills\codex-delegator\scripts\run-deepseek.ps1" `
+powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.gemini\config\skills\codex-delegator\scripts\run-claude-cli.ps1" `
   -WorkDir "<工作区绝对路径>" `
   -Sandbox "workspace-write" `
   -PromptFile "<任务书文件路径>" `
   -OutputFile "<结果摘要输出路径>"
 ```
+- 兼容别名：`run-deepseek.ps1` 会直接透传调用 `run-claude-cli.ps1`。
+- 若本机未安装 `claude` CLI（退出码 `127`），自动跳过该层，仅使用 **Codex → Gemini** 协作。
 - 只读分析使用 `-Sandbox "read-only"`；返工续跑使用 `-Mode "resume"`；执行 `git push`、上传发布等需要联网的实操任务时，传入 `-AllowNetwork` 开关（仅在工作区沙箱内开启网络访问，不关闭沙箱；若遇沙箱网络/SSH 限制或额度耗尽，按三级链路切换至 DeepSeek 执行）。
 
 > **提示**：复杂任务书（尤其是包含 PPT 逐页设计、文档大纲、图表规格的长任务书）一律写入会话 scratch 目录的 UTF-8 文件再通过 `-PromptFile` 传入，避免命令行引号与换行转义问题。

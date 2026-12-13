@@ -11,9 +11,9 @@ trigger: always_on
 
 ## 2. 三级执行优先级、自动降级与自动恢复
 每次新的执行任务，**始终按以下顺序从高到低尝试**（额度恢复后自动切回高优先级引擎）：
-1. **Codex**（首选，通过 `run-codex.ps1` 调用本机 `codex.exe`）
-2. **DeepSeek**（备选，当 Codex 额度耗尽/限流返回码 `42` 或 `CODEX_STATUS=QUOTA_EXCEEDED` 时，通过 `run-deepseek.ps1` 调用本机配置好 DeepSeek API 的 `claude` CLI）
-3. **Gemini**（兜底，当 Codex 与 DeepSeek 均额度耗尽时，由 Gemini 直接接管执行，并在 `%LOCALAPPDATA%\AntigravityExecutor\last-engine.txt` 记录 `gemini`）
+1. **Codex**（首选，通过 `run-codex.ps1` 调用本机 `codex.exe`；未安装返回 `127` 时自动跳过）
+2. **本地 Claude CLI**（可选备选，通用支持 **Claude 官方本体、DeepSeek 或其他 Anthropic 兼容后端**；当 Codex 额度耗尽/限流返回码 `42` 或 `CODEX_STATUS=QUOTA_EXCEEDED` 时，通过 `run-claude-cli.ps1` 调用本机 `claude` CLI；若本机未安装返回 `127`，自动跳过进入第 3 级）
+3. **Gemini**（兜底，当可用外部执行引擎均额度耗尽或未安装时，由 Gemini 直接接管执行，并在 `%LOCALAPPDATA%\AntigravityExecutor\last-engine.txt` 记录 `gemini`）
 
 ## 3. 全程透明播报（强制）
 - **每次委派执行前**，必须在聊天框告知用户将由哪个引擎执行（例如：「下面将由 **Codex** 来执行：……」）。

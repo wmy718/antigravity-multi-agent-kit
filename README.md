@@ -1,19 +1,25 @@
 # Antigravity Multi-Agent Kit
 
-> **Gemini 当大脑（思考、架构、PPT/文档设计与验收） + Codex / DeepSeek 当执行引擎（编码、生成交付物、测试与 Git 上传） + Antigravity 输入框底栏同行外部引擎控制面板。**
+**简体中文** · [English](README.en.md)
 
-本仓库提供一套面向 **Google Antigravity 桌面客户端（Windows）** 的多智能体协作套件，包含：
+> **Gemini 当大脑（思考、架构、PPT/文档设计与验收） + Codex / 本地 Claude CLI（支持 Claude 本体、DeepSeek 等任意后端）当执行引擎 + Antigravity 输入框底栏同行外部引擎控制面板。**
+
+本仓库提供一套面向 **Google Antigravity 桌面客户端（Windows）** 的通用多智能体协作套件，核心特性如下：
 
 1. **多模型三级自动调度 Skill（`codex-delegator`）与全局规则（`codex-workflow.md`）**：
    - **分工明确**：Gemini 负责方案设计、架构规划、文案/文档/PPT 逐页设计与配图规划、代码审查与验收；外部执行引擎负责落地写代码、生成 PPT/文档/图表、运行测试、Git 提交与上传发布。
-   - **三级自动降级 + 自动恢复**：每次执行按 **`Codex CLI`（首选） → `DeepSeek`（经本机 Claude CLI，备选） → `Gemini`（兜底）** 顺序调度；额度耗尽自动降级，后续检测到高优先级额度恢复后自动切回。
-   - **全程透明播报**：每次委派、降级切走、额度恢复切回，都会在聊天框清晰提示。
+   - **通用三级调度（自动降级 + 自动恢复 + 缺省跳过）**：
+     - **第 1 优先级**：**Codex CLI**（首选）
+     - **第 2 优先级**：**本地 Claude CLI**（**通用支持 Claude 官方本体、DeepSeek API、以及其他 Anthropic 兼容模型**；如果本机**未安装 Claude CLI**，自动静默跳过，直接仅用 **Codex → Gemini** 模式运行！）
+     - **第 3 优先级（兜底）**：**Gemini** 自身直接接管执行
+     - 后续新任务自动重新检测高优先级引擎，额度恢复后自动切回。
+   - **全程透明播报**：每次委派、额度不足降级切走、以及额度恢复切回高优先级引擎时，都会在聊天框清晰提示。
    - **极简交接与自动清理**：跨模型切换仅通过 `<1KB` 结构化交接摘要传递，任务验收后自动清理临时交接单与一次性测试脚本，既省主控 Token 又不留硬盘垃圾。
+
 2. **Antigravity 客户端同行外部引擎面板（`client-extension/`）**：
    - 在 Antigravity 输入框底栏（主模型选择器右侧）同行挂载原生风格轻量胶囊：`Codex 6.3-Astra·轻 (5h 63% · 周 94%) · DS ¥8.80`。
-   - **Codex 区**：动态读取 `~/.codex/models_cache.json` 与官方推荐模型集保持同步，支持按模型动态切换思考强度（轻度 / 中度 / 高度 / 极高 / 最大），并扫描 `~/.codex/sessions/**/*.jsonl` 展示 **5 小时 / 每周剩余额度与重置倒计时**。
-   - **DeepSeek 区**：实时调用官方只读接口 `GET /models` 与 `GET /user/balance` 展示官方最新模型列表（如 `DeepSeek-V4.1-Flash`、`DeepSeek-V4-Pro`）与实时余额（主进程隔离凭据，绝不向渲染层泄露 Token）。
-   - **双向配置同步**：在界面切换模型或思考强度后，自动写入 `%LOCALAPPDATA%\AntigravityExecutor\config.json`，并同步更新 `~/.codex/config.toml` 与 `~/.claude/settings.json`，让 Antigravity 委派脚本与本机终端即时联动生效。
+   - **Codex 区**：动态读取 `~/.codex/models_cache.json` 与官方推荐模型集同步，支持按模型动态切换思考强度（轻度 / 中度 / 高度 / 极高 / 最大），并扫描 `~/.codex/sessions/**/*.jsonl` 展示 **5 小时 / 每周剩余额度与重置倒计时**。
+   - **DeepSeek / Claude CLI 区**：实时拉取官方模型列表与余额（主进程隔离凭据，绝不向渲染层泄露 Token），切换模型后同步更新 `%LOCALAPPDATA%\AntigravityExecutor\config.json` 与 `~/.claude/settings.json`，让 Antigravity 委派脚本与本机终端即时联动生效。
 
 ---
 
@@ -23,11 +29,11 @@
 flowchart LR
     U[用户输入需求] --> G[Gemini · 总设计师<br/>思考 / 架构 / 文案与PPT设计 / 验收]
     G -->|极简任务书 & 交接单| S{三级执行调度}
-    S -->|第 1 优先级| C[Codex CLI<br/>本地官方桌面版 codex.exe]
-    C -->|额度耗尽 exit 42| D[DeepSeek<br/>本机 Claude CLI + DeepSeek API]
-    D -->|余额不足 exit 42| F[Gemini 兜底直接执行]
-    C -->|成功写盘 & 更新状态| R[Gemini 审查验收 & 清理临时文件]
-    D -->|成功写盘 & 更新状态| R
+    S -->|第 1 优先级| C[Codex CLI<br/>本地官方桌面版 / PATH]
+    C -->|额度耗尽 / 未安装| D[本地 Claude CLI<br/>支持 Claude 本体 / DeepSeek / 兼容后端]
+    D -->|余额不足 / 未安装| F[Gemini 兜底直接执行]
+    C -->|写盘 & 更新状态| R[Gemini 审查验收 & 清理临时文件]
+    D -->|写盘 & 更新状态| R
     F --> R
 
     UI[Antigravity 底栏同行胶囊<br/>external-engines-bar.js] <-->|IPC| M[主进程采集模块<br/>meter-external-engines.js]
@@ -42,7 +48,8 @@ flowchart LR
 
 ```text
 antigravity-multi-agent-kit/
-├── README.md                                 # 项目总览与使用文档
+├── README.md                                 # 中文说明文档（当前文件）
+├── README.en.md                              # English Documentation
 ├── LICENSE                                   # MIT 开源许可证
 ├── THIRD_PARTY_NOTICES.md                    # 上游项目致谢与许可声明
 ├── install.ps1                               # 一键安装 Skill 与全局规则到 ~/.gemini/config/
@@ -53,9 +60,10 @@ antigravity-multi-agent-kit/
 │       ├── SKILL.md                          # 多模型协作与三级调度技能规范
 │       └── scripts/
 │           ├── run-codex.ps1                 # Codex CLI 包装脚本（自动寻址、UTF-8、限流检测、配置联动）
-│           └── run-deepseek.ps1              # DeepSeek (Claude CLI) 包装脚本（限流检测、配置联动）
+│           ├── run-claude-cli.ps1            # 通用 Claude CLI 包装脚本（支持 Claude 本体 / DeepSeek / 其他后端）
+│           └── run-deepseek.ps1              # 兼容入口（透传调用 run-claude-cli.ps1）
 └── client-extension/                         # Antigravity 客户端底栏外部引擎扩展源码
-    ├── meter-external-engines.js             # 主进程：模型列表、5h/周额度、DeepSeek 余额与配置双向同步
+    ├── meter-external-engines.js             # 主进程：模型列表、5h/周额度、余额与配置双向同步
     ├── meter-external-engines.test.js        # 12 项完整单元测试（含 320px 窄屏同行排版校验）
     ├── src/
     │   └── renderer/
@@ -72,8 +80,8 @@ antigravity-multi-agent-kit/
 - **操作系统**：Windows 10 / 11（PowerShell 5.1+）
 - **Node.js**：`v22.4+`（用于客户端扩展构建与单元测试，零外部 npm 依赖）
 - **Antigravity**：桌面客户端（支持配合 [antigravity-context-viewer](https://github.com/elviscjn-cjn/antigravity-context-viewer) 使用）
-- **Codex（首选执行引擎）**：已登录的 OpenAI Codex 官方桌面客户端（`OpenAI.Codex`）或系统 `PATH` 中的 `codex` CLI
-- **DeepSeek（备选执行引擎，可选）**：已安装本机 `claude` CLI，并在环境变量或 `~/.claude/settings.json` 中配置好 `ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic` 与 `ANTHROPIC_AUTH_TOKEN`
+- **Codex CLI（推荐首选）**：已登录的 OpenAI Codex 官方桌面客户端（`OpenAI.Codex`）或系统 `PATH` 中的 `codex` CLI
+- **Claude CLI（可选备选）**：已安装本机 `claude` CLI——**支持 Anthropic 官方 Claude 本体，也支持通过 `ANTHROPIC_BASE_URL` 接入 DeepSeek 或其他兼容模型**。如果你没有安装 Claude CLI，系统会自动跳过该层，仅使用 **Codex → Gemini** 协作。
 
 ---
 
@@ -102,11 +110,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.gemini\co
   -Sandbox "read-only" `
   -Prompt "只读连通性测试，直接回复：Codex OK"
 
-# 测试 DeepSeek 通道（只读模式）
-powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.gemini\config\skills\codex-delegator\scripts\run-deepseek.ps1" `
+# 测试本地 Claude CLI 通道（通用支持 Claude 本体 / DeepSeek / 兼容后端，未安装时返回退出码 127）
+powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.gemini\config\skills\codex-delegator\scripts\run-claude-cli.ps1" `
   -WorkDir (Get-Location).Path `
   -Sandbox "read-only" `
-  -Prompt "只读连通性测试，直接回复：DeepSeek OK"
+  -Prompt "只读连通性测试，直接回复：Claude CLI OK"
 ```
 
 ### 3. 安装 Antigravity 客户端同行外部引擎面板（可选）
@@ -122,7 +130,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.gemini\co
 
 ## 安全与隐私说明
 
-- **零密钥入库**：本仓库不包含任何 API Key、Token 或本地认证文件；主进程查询 DeepSeek 余额时仅从运行环境读取凭据，绝不传递至前端渲染层或写入日志。
+- **零密钥入库**：本仓库不包含任何 API Key、Token 或本地认证文件；主进程查询余额时仅从运行环境读取凭据，绝不传递至前端渲染层或写入日志。
 - **沙箱优先**：`run-codex.ps1` 默认运行在 `workspace-write` 安全沙箱内，仅在明确需要 `git push` 等联网操作时按需开启 `-AllowNetwork`（不关闭沙箱）；高风险操作（如 `git push --force`、批量删除、修改系统环境变量）遵循确认红线。
 
 ---
