@@ -7,11 +7,12 @@
 This repository provides a general-purpose multi-agent orchestration kit for the **Google Antigravity Desktop Client (Windows)**, consisting of:
 
 1. **3-Tier Multi-Model Orchestration Skill (`codex-delegator`) & Global Rule (`codex-workflow.md`)**:
-   - **Clear Separation of Concerns**: Gemini handles planning, architecture, copywriting, slide/report/figure design, and final review; external execution engines handle coding, refactoring, generating PPT/doc/chart artifacts, running tests, and Git commits/pushes.
+   - **Tool Gate** checks every turn before execution. Even small changes require delegation unless an explicit exception applies.
+   - **Responsibilities**: Gemini designs the solution and deliverables, sets the test strategy and acceptance criteria, and reviews only the final summary. Codex or the local Claude CLI implements changes, generates documents and charts, runs tests and verification, fixes failures, removes temporary files, and handles Git operations.
    - **Universal 3-Tier Fallback, Auto-Recovery & Optional CLI Skipping**:
      - **Tier 1 (Primary)**: **Codex CLI**
-     - **Tier 2 (Secondary, Optional)**: **Local Claude CLI** — works seamlessly with **official Anthropic Claude**, **DeepSeek API**, or any other Anthropic-compatible backend configured in Claude Code. If Claude CLI is **not installed**, Tier 2 is skipped gracefully and the workflow runs as **Codex → Gemini**.
-     - **Tier 3 (Fallback)**: **Gemini** directly takes over execution.
+     - **Tier 2 (Secondary, Optional)**: **Local Claude CLI** (`scripts/run-claude-cli.ps1`) — works seamlessly with **official Anthropic Claude**, **DeepSeek API**, or any other Anthropic-compatible backend configured in Claude Code. If Claude CLI is **not installed**, Tier 2 is skipped gracefully and the workflow runs as **Codex → Gemini**.
+     - **Tier 3 (Fallback)**: **Gemini** takes over only when both external engines are unavailable or exhausted.
      - On subsequent tasks, higher-priority engines are re-checked automatically so execution switches back as soon as quota recovers.
    - **Transparent Status Announcements**: Every delegation, quota fallback, and recovery switch-back is explicitly announced in chat.
    - **Minimal Handoff & Auto-Cleanup**: Cross-model handoffs use concise `<1KB` structured summaries instead of dumping raw logs, and temporary handoff/test scratch files are cleaned up automatically after verification.
