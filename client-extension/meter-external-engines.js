@@ -117,7 +117,7 @@ async function fetchDeepSeekBalanceAndModels(token) {
   const [models, balance] = await Promise.all([requestJson('/models', token), requestJson('/user/balance', token)]);
   return {
     models: (Array.isArray(models?.data) ? models.data : []).filter(m => identifier(m?.id)).map(m => ({ slug: m.id,
-      display_name: typeof m.display_name === 'string' ? m.display_name.slice(0, 160) : m.id,
+      display_name: [m.display_name, m.name, m.id].find(value => typeof value === 'string' && value.trim()).trim().slice(0, 160),
       supported_reasoning_levels: levels(m.effort?.supported_levels, ['low', 'high', 'max']) })),
     balances: (Array.isArray(balance?.balance_infos) ? balance.balance_infos : []).filter(b => /^[A-Z]{3}$/.test(b?.currency) && /^\d+(\.\d+)?$/.test(String(b?.total_balance))).map(b => ({ currency: b.currency, total_balance: String(b.total_balance) })),
     is_available: typeof balance?.is_available === 'boolean' ? balance.is_available : null,

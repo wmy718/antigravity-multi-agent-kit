@@ -30,7 +30,8 @@ function initExternalEnginesBar() {
   }
   function render(mount) {
     const config = state?.config, rates = state?.codex.rateLimits;
-    mount.button.textContent = config ? `Codex ${config.codex.model.replace(/^gpt-/, '').replace(/-astra$/i, '-Astra')}·${labels[config.codex.reasoningEffort]?.replace(/度$/, '') || config.codex.reasoningEffort} (5h ${remaining(rates.primary) ?? '--'}% · 周 ${remaining(rates.secondary) ?? '--'}%) · DS ${balanceText()}` : 'Codex + DeepSeek · 点击加载';
+    const deepseekName = state?.deepseek.models.find(m => m.slug === config.deepseek.model)?.display_name || config?.deepseek.model;
+    mount.button.textContent = config ? `Codex ${config.codex.model.replace(/^gpt-/, '').replace(/-astra$/i, '-Astra')}·${labels[config.codex.reasoningEffort]?.replace(/度$/, '') || config.codex.reasoningEffort} (5h ${remaining(rates.primary) ?? '--'}% · 周 ${remaining(rates.secondary) ?? '--'}%) · ${deepseekName} ${balanceText()}` : 'Codex + DeepSeek · 点击加载';
     mount.button.title = mount.button.textContent;
     if (mount.panel.hidden) return;
     mount.panel.replaceChildren();

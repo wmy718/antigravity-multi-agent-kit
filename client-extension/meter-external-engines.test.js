@@ -109,13 +109,20 @@ test('DeepSeek uses fixed read-only endpoints, sanitizes responses and handles r
     queueMicrotask(() => {
       const res = new EventEmitter(); res.statusCode = 200; res.setEncoding = () => {};
       callback(res);
-      res.emit('data', JSON.stringify(options.path === '/models' ? { data: [{ id: 'deepseek-new', effort: { supported_levels: ['low', 'max'] }, ignored: 'private' }] } : { is_available: true, balance_infos: [{ currency: 'CNY', total_balance: '8.80', ignored: 'private' }] })); res.emit('end');
+      res.emit('data', JSON.stringify(options.path === '/models' ? { data: [
+        { id: 'deepseek-new', name: ' DeepSeek-V4.1-Flash ', effort: { supported_levels: ['low', 'max'] }, ignored: 'private' },
+        { id: 'deepseek-empty', name: '' },
+        { id: 'deepseek-pro', display_name: '  ', name: 'DeepSeek-V4-Pro' },
+        { id: 'deepseek-custom', display_name: ' ' + 'x'.repeat(161), name: 'Other' }
+      ] } : { is_available: true, balance_infos: [{ currency: 'CNY', total_balance: '8.80', ignored: 'private' }] })); res.emit('end');
     }); return req;
   } };
   vm.runInNewContext(fs.readFileSync(require.resolve('./meter-external-engines'), 'utf8'), { require: name => name === 'https' ? fakeHttps : require(name), module, process, setTimeout, clearTimeout });
   const result = await module.exports.fetchDeepSeekBalanceAndModels('test-placeholder');
   assert.deepEqual(calls, [{ hostname: 'api.deepseek.com', path: '/models' }, { hostname: 'api.deepseek.com', path: '/user/balance' }]);
   assert.equal(result.balances[0].total_balance, '8.80'); assert.equal(result.models[0].supported_reasoning_levels.join(','), 'low,max'); assert.equal(JSON.stringify(result).includes('private'), false);
+  assert.deepEqual(Array.from(result.models, m => m.display_name),
+    ['DeepSeek-V4.1-Flash', 'deepseek-empty', 'DeepSeek-V4-Pro', 'x'.repeat(160)]);
   fakeHttps.get = () => { throw new Error('not returned'); };
   assert.equal((await module.exports.fetchDeepSeekBalanceAndModels('test-placeholder')).status, 'unavailable');
   assert.equal((await engines.fetchDeepSeekBalanceAndModels('')).status, 'missing-token');
@@ -143,6 +150,7 @@ test('isolated browser: delayed mount, model/effort save, Escape and disposal', 
   const source = fs.readFileSync(path.join(__dirname, 'src/renderer/external-engines-bar.js'), 'utf8')
     .replace("/* @INSERT_EXTERNAL_ENGINES_STYLES */ ''", () => JSON.stringify(css));
   const state = await engines.getExternalEnginesState(fixture(t));
+  state.deepseek.models.find(m => m.slug === state.config.deepseek.model).display_name = 'DeepSeek-V4.1-Flash';
   state.codex.models.push({ slug: 'gpt-test', display_name: 'Test', supported_reasoning_levels: ['high', 'max'] });
   try { assert.equal(await session.cdp.evaluate('1 + 1'), 2); }
   catch { t.skip('Chromium CDP does not respond even to a constant expression in this environment'); return; }
@@ -174,12 +182,13 @@ test('isolated browser: delayed mount, model/effort save, Escape and disposal', 
     const center = el => el.getBoundingClientRect().top + el.offsetHeight / 2;
     const inline = host.previousElementSibling === native.parentElement.parentElement &&
       Math.abs(center(native) - center(capsule)) < 1 && capsule.offsetHeight === 26 &&
-      capsule.scrollWidth > capsule.clientWidth && capsule.title.endsWith('DS ¥8.80') &&
+      capsule.scrollWidth > capsule.clientWidth && capsule.title.endsWith('DeepSeek-V4.1-Flash ¥8.80') &&
       Math.abs(center(native) - center(host.nextElementSibling)) < 1;
     capsule.click();
     await new Promise(r => setTimeout(r, 20));
     const portal = Array.from(document.querySelectorAll('[data-ag-external-engines]')).find(n => n.shadowRoot?.querySelector('.ee-panel'));
     const panel = portal.shadowRoot.querySelector('.ee-panel');
+    const deepseekLabel = panel.querySelectorAll('select')[2].selectedOptions[0].textContent;
     const model = panel.querySelector('select'); model.value = 'gpt-test'; model.dispatchEvent(new Event('change'));
     await new Promise(r => setTimeout(r, 20));
     const efforts = Array.from(panel.querySelectorAll('select')[1].options).map(o => o.value);
@@ -188,10 +197,11 @@ test('isolated browser: delayed mount, model/effort save, Escape and disposal', 
     const closed = panel.hidden;
     for (const dispose of activeDisposers) dispose();
     const cleaned = !host.isConnected && !portal.isConnected; form.remove();
-    return { mounted: true, inline, patches, efforts, saved, closed, cleaned };
+    return { mounted: true, inline, deepseekLabel, patches, efforts, saved, closed, cleaned };
   })()`);
   assert.equal(result.mounted, true);
   assert.equal(result.inline, true);
+  assert.equal(result.deepseekLabel, `DeepSeek-V4.1-Flash (${state.config.deepseek.model})`);
   assert.deepEqual(result.patches, [{ codex: { model: 'gpt-test', reasoningEffort: 'high' } }]);
   assert.deepEqual(result.efforts, ['high', 'max']);
   assert.equal(result.saved, true); assert.equal(result.closed, true); assert.equal(result.cleaned, true);
